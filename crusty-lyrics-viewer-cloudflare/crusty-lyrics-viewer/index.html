@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#52001f">
+  <meta name="description" content="CRUSTY Lyrics — find track details and lyrics.">
+  <title>CRUSTY — Lyrics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; --bg:#270014; --panel:#39001d; --panel2:#4b0828; --red:#d72d55; --orange:#ff9b42; --cream:#ffe7c2; --muted:#d5a6b5; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; color:var(--cream); background:radial-gradient(ellipse at 50% -20%,#8b123b 0,transparent 55%),var(--bg); font-family:Inter,system-ui,sans-serif; }
+    .hero { min-height:245px; position:relative; display:flex; align-items:end; padding:28px max(22px,calc((100vw - 1050px)/2)); background:linear-gradient(0deg,rgba(39,0,20,.94),rgba(39,0,20,.08) 75%),url('/assets/crusty-rooftop.webp') center 48%/cover; border-bottom:2px solid #8d1d43; }
+    .brand { display:flex; align-items:center; gap:16px; max-width:1050px; width:100%; margin:auto; }
+    .brand img { width:76px;height:76px;object-fit:contain;filter:drop-shadow(0 5px 12px #16000d); }
+    .brand h1 { margin:0;font:clamp(18px,3vw,27px)/1.4 'Press Start 2P',monospace; color:#ffe0a8;text-shadow:3px 3px #9e1744; }
+    .brand p { margin:8px 0 0;color:#ffd0b2;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:700; }
+    main { width:min(900px,calc(100% - 32px)); margin:32px auto 70px; }
+    .search { display:flex; gap:10px; padding:10px; background:rgba(57,0,29,.94); border:1px solid #8d1d43; border-radius:16px; box-shadow:0 14px 40px #12000b80; }
+    input { min-width:0;flex:1;background:transparent;border:0;outline:0;color:var(--cream);padding:12px;font:500 15px Inter, sans-serif; }
+    input::placeholder { color:#bd8296 }
+    button,.source { border:0;border-radius:11px;padding:12px 18px;background:linear-gradient(135deg,#e83d61,#a91646);color:#fff1dc;font-weight:800;cursor:pointer;text-decoration:none;transition:transform .15s,filter .15s; }
+    button:hover,.source:hover { transform:translateY(-1px);filter:brightness(1.12) }
+    .status { color:var(--muted);text-align:center;padding:26px 12px; }
+    .result { margin-top:22px;background:linear-gradient(145deg,#4a0828,#300018);border:1px solid #8e2448;border-radius:18px;overflow:hidden;box-shadow:0 18px 45px #10000a80; }
+    .result-head { padding:24px;display:flex;gap:18px;align-items:center;border-bottom:1px solid #7c1a3c;background:linear-gradient(100deg,#5a092d,#39001d); }
+    .result-head img { width:70px;height:70px;object-fit:contain; }
+    h2 { margin:0 0 7px;font-size:22px;line-height:1.25;color:#fff0d6; }
+    .artist { color:#ffad78;font-weight:700; }
+    .meta { color:#d9a8b8;font-size:13px;margin-top:9px; }
+    .lyrics { white-space:pre-wrap;line-height:1.85;font-size:15px;color:#ffe9d2;padding:24px;min-height:110px; }
+    .result-foot { padding:0 24px 24px;display:flex;gap:10px;flex-wrap:wrap; }
+    .source { display:inline-flex;align-items:center;background:#6a1738;border:1px solid #b43b5c; }
+    .empty { padding:22px;border:1px dashed #9b3a5b;border-radius:14px;color:#e7b8c6;text-align:center;margin-top:20px; }
+    footer { text-align:center;color:#a96c83;font-size:12px;padding:25px; }
+    @media(max-width:560px){.hero{min-height:190px}.brand img{width:60px;height:60px}.brand h1{font-size:16px}.search{flex-direction:column}button{width:100%}.result-head{padding:18px}.lyrics{padding:18px}}
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="brand">
+      <img src="/assets/crusty-mascot.webp" alt="CRUSTY dancing pizza mascot">
+      <div><h1>CRUSTY LYRICS</h1><p>Good music. Better vibes.</p></div>
+    </div>
+  </header>
+  <main>
+    <form class="search" id="searchForm">
+      <input id="query" type="search" placeholder="Search a song or artist…" autocomplete="off" aria-label="Song or artist">
+      <button type="submit">Find lyrics</button>
+    </form>
+    <div id="status" class="status">Loading your track…</div>
+    <section id="results" aria-live="polite"></section>
+  </main>
+  <footer>CRUSTY • Micup Music Bot</footer>
+<script>
+const form = document.querySelector('#searchForm');
+const input = document.querySelector('#query');
+const statusBox = document.querySelector('#status');
+const results = document.querySelector('#results');
+const params = new URLSearchParams(location.search);
+const initialQuery = params.get('q') || '';
+input.value = initialQuery;
+
+function esc(value='') {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function duration(seconds) {
+  if (!seconds) return 'Unknown duration';
+  const n = Math.round(Number(seconds));
+  return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
+}
+function renderTrack(track) {
+  const lyrics = track.plainLyrics || (track.syncedLyrics || '').replace(/^\[[^\]]+\]\s?/gm,'');
+  const excerpt = lyrics ? lyrics : 'Lyrics are not available for this recording.';
+  const source = `https://lrclib.net/api/get/${track.id}`;
+  return `<article class="result">
+    <div class="result-head">
+      <img src="/assets/crusty-mascot.webp" alt="">
+      <div><h2>${esc(track.trackName || 'Unknown title')}</h2>
+      <div class="artist">${esc(track.artistName || 'Unknown artist')}</div>
+      <div class="meta">${esc(track.albumName || 'Album unavailable')} · ${duration(track.duration)}</div></div>
+    </div>
+    <div class="lyrics">${esc(excerpt)}</div>
+    <div class="result-foot"><a class="source" href="${source}" target="_blank" rel="noopener">View LRCLIB data ↗</a></div>
+  </article>`;
+}
+async function search(query) {
+  if (!query.trim()) { statusBox.textContent = 'Enter a song title or artist to get started.'; results.innerHTML=''; return; }
+  statusBox.textContent = 'Finding your track…'; results.innerHTML='';
+  const url = new URL(location.href); url.searchParams.set('q',query.trim()); history.replaceState({},'',url);
+  try {
+    const response = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
+    if (!response.ok) throw new Error(`Search failed (${response.status})`);
+    const tracks = await response.json();
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+      statusBox.textContent = ''; results.innerHTML='<div class="empty">No matches found. Try adding the artist name.</div>'; return;
+    }
+    statusBox.textContent = `${tracks.length} match${tracks.length===1?'':'es'} found`;
+    results.innerHTML = tracks.slice(0,8).map(renderTrack).join('');
+  } catch (error) {
+    statusBox.textContent = 'Could not load results right now.';
+    results.innerHTML = `<div class="empty">${esc(error.message)}. Please try again in a moment.</div>`;
+  }
+}
+form.addEventListener('submit', event => { event.preventDefault(); search(input.value); });
+if (initialQuery) search(initialQuery);
+else statusBox.textContent = 'Search for a song or artist to get started.';
+</script>
+</body>
+</html>
